@@ -30,12 +30,11 @@ const OrderForm = ({ onSubmit, onClose, totalAmount }) => {
 
   const handleChange = (e) => {
     const { id, value } = e.target;
-    let cleanValue = value;
-
-    if (id === 'phone') cleanValue = value.replace(/[^\d+]/g, '');
-
-    setFormData(prev => ({ ...prev, [id]: cleanValue }));
+    setFormData(prev => ({ ...prev, [id]: value }));
   };
+  const handlePhoneAccept = useCallback((value) => {
+    setFormData(prev => ({ ...prev, phone: value }));
+  }, []);
 
   const validate = useCallback(() => {
     const newErrors = {};
@@ -57,12 +56,14 @@ const OrderForm = ({ onSubmit, onClose, totalAmount }) => {
     e.preventDefault();
     if (!validate()) return;
 
+    const paymentWindow = window.open('', '_blank');
+
     setIsSubmitting(true);
     try {
-      await onSubmit({
-        ...formData,
-        comment: formData.comment.trim() || null,
-      });
+      await onSubmit(
+          { ...formData, comment: formData.comment.trim() || null },
+          paymentWindow
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -89,11 +90,21 @@ const OrderForm = ({ onSubmit, onClose, totalAmount }) => {
             label="Телефон:"
             id="phone"
             type="tel"
+            mask="+7 (000) 000-00-00"
             value={formData.phone}
-            onChange={handleChange}
+            onAccept={handlePhoneAccept}
             error={errors.phone}
             required
         />
+        {/*<InputField*/}
+        {/*    label="Телефон:"*/}
+        {/*    id="phone"*/}
+        {/*    type="tel"*/}
+        {/*    value={formData.phone}*/}
+        {/*    onChange={handleChange}*/}
+        {/*    error={errors.phone}*/}
+        {/*    required*/}
+        {/*/>*/}
 
         <InputField
             label="Адрес:"
@@ -144,13 +155,13 @@ const OrderForm = ({ onSubmit, onClose, totalAmount }) => {
             Политикой конфиденциальности
           </a>.
         </div>
-        <div className="form-actions">        
+        <div className="form-actions">
           <button
-            type="submit"
-            className="submit-button"
-            disabled={isSubmitting || !isAddressInZone}
+              type="submit"
+              className="submit-button"
+              disabled={isSubmitting || !isAddressInZone}
           >
-            {isSubmitting ? 'Отправка...' : `Перейти к оплате ${totalAmount.toFixed(2)} ₽`}
+            {isSubmitting ? 'Отправка...' : `Перейти к оплате ${(totalAmount ?? 0).toFixed(2)} ₽`}
           </button>
         </div>
       </form>

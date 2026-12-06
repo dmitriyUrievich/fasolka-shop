@@ -72,28 +72,29 @@ const specialOfferCategoryId = useMemo(() => {
 
             if (blacklistedCategoryIds.has(pGroupId)) return false;
 
-            // 1. ВЫЗЫВАЕМ НАШУ ОТДЕЛЬНУЮ ФУНКЦИЮ (убирает пакеты и прочий мусор)
+            // 1. Отсекаем всё, где остаток <= 0 (для килограммов — меньше 0.1)
+            const r = parseFloat(product.rests ?? 0) || 0;
+            const isAvailable = product.unit !== 'Kilogram' ? r > 0 : r >= 0.1;
+            if (!isAvailable) return false;
+
+            // 2. Отсекаем мусорные названия
             if (!isValidProductName(pName)) return false;
 
-            // 2. Проверка поискового запроса пользователя
+            // 3. Поисковый запрос
             if (!matchesSearchTerm(pName, searchTerm)) return false;
 
-            // Фильтр по выбранным категориям
+            // 4. Категории
             const matchesCategory = selectedCategoryIds.length > 0
                 ? selectedCategoryIds.includes(pGroupId)
                 : true;
             if (!matchesCategory) return false;
 
-            // Техкарты и выпечка
+            // 5. Техкарты и выпечка — пропускаем (остатки уже проверены выше)
             if (pType === 'TechCard' || (bakeryId && pGroupId === bakeryId)) {
                 return true;
             }
 
-            // Остатки
-            const r = parseFloat(product.rests || 0);
-            const isAvailable = product.unit !== 'Kilogram' ? r > 0 : r >= 0.1;
-
-            return isAvailable;
+            return true;
         });
     }, [products, selectedCategoryIds, searchTerm, categories]);
 

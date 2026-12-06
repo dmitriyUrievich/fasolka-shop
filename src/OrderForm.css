@@ -5,15 +5,13 @@
   padding: 25px;
   background-color: #ffffff;
   border-radius: 12px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
   max-width: 520px;
-  width: 90%; /* Занимает 90% ширины родителя (модалки) */
-  margin: 20px auto; /* Отступы сверху и снизу */
+  width: 100%;
+  margin: 0 auto;
   box-sizing: border-box;
   font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   position: relative;
-  max-height: 90dvh;
-  overflow-y: auto; /* Ограничиваем высоту, чтобы форма не вылезала за экран */
+
 }
 
 .order-form-header {

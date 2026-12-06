@@ -1,71 +1,88 @@
-// src/components/Modal.js
 import React, { useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import '../Modal.css';
 
-const Modal = ({ isOpen, onClose, children, shouldCloseOnOverlayClick = true }) => {
+const Modal = ({
+                 isOpen,
+                 onClose,
+                 children,
+                 shouldCloseOnOverlayClick = true,
+                 ariaLabelledBy,
+               }) => {
   const modalRef = useRef();
+  const previousActiveRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) return;
 
-    const handleEsc = (e) => e.key === 'Escape' && onClose();
-    const handleOverlayClick = (e) => {
-      if (shouldCloseOnOverlayClick && e.target === e.currentTarget) {
+    previousActiveRef.current = document.activeElement;
+
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();  // ← не даём событию уйти в MainPage
         onClose();
       }
     };
 
-    const focusableElements = modalRef.current?.querySelectorAll(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const first = focusableElements?.[0];
-    const last = focusableElements?.[focusableElements.length - 1];
-
     const handleTab = (e) => {
-      if (e.key === 'Tab') {
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
+      if (e.key !== 'Tab' || !modalRef.current) return;
+      const focusable = modalRef.current.querySelectorAll(
+          'button:not(:disabled), [href], input:not(:disabled), ' +
+          'select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
 
-    window.addEventListener('keydown', handleEsc);
+    document.addEventListener('keydown', handleEsc);
     document.addEventListener('keydown', handleTab);
 
     modalRef.current?.focus();
 
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     return () => {
-      window.removeEventListener('keydown', handleEsc);
+      document.removeEventListener('keydown', handleEsc);
       document.removeEventListener('keydown', handleTab);
+      document.body.style.overflow = prevOverflow;
+      previousActiveRef.current?.focus?.();
     };
-  }, [isOpen, onClose, shouldCloseOnOverlayClick]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   return ReactDOM.createPortal(
-    <div
-      className="modal-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-title"
-      onClick={shouldCloseOnOverlayClick ? onClose : undefined}
-    >
       <div
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
+          className="modal-overlay"
+          onClick={shouldCloseOnOverlayClick ? onClose : undefined}
       >
-        {children}
-      </div>
-    </div>,
-    document.getElementById('root')
+        <div
+            ref={modalRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={ariaLabelledBy}
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+        >
+          {children}
+        </div>
+      </div>,
+      document.getElementById('modal-root') || document.body
   );
 };
 
-export default React.memo(Modal);
+export default Modal;

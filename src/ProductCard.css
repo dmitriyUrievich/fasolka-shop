@@ -365,18 +365,20 @@
 
 /* === Маленькие мобильные (320px – 420px) — экстремальный случай === */
 @media (max-width: 420px) {
-.quantity-control {
-    flex-wrap: wrap;             /* ✅ теперь разрешён перенос */
-    justify-content: center;
+  .quantity-control {
+    flex-wrap: nowrap;              /* одна строка */
+    justify-content: space-between;
     gap: 4px;
   }
 
-  .btn-quantity {
-    width: var(--btn-quantity-size);
-    height: var(--btn-quantity-size);
-    font-size: 14px;
+  .quantity-info {
+    min-width: 0;                   /* ← ключевое: разрешаем сжатие */
+    flex: 1 1 auto;
   }
-    .quantity-info .total-price {
-    font-size: 0.75em;
+
+  .btn-quantity {
+    width: var(--btn-quantity-size, 32px);
+    height: var(--btn-quantity-size, 32px);
+    flex-shrink: 0;                 /* кнопки не сжимаем */
   }
 }

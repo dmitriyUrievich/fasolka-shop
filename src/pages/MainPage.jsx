@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, {useState, useEffect, useCallback} from 'react';
 import Swal from 'sweetalert2';
 import '../YandexMap.css'
 import '../MainPage.css';
@@ -40,13 +40,18 @@ function MainPage({ initialData }) {
     const [orderTotal, setOrderTotal] = useState(0);
 
     const isDesktop = hydrated ? isDesktopRaw : false;
+    const handleCloseCart = useCallback(() => setIsCartOpen(false), []);
+    const handleCloseOrderForm = useCallback(() => setIsOrderFormOpen(false), []);
 
-    // Закрытие окон по Esc
+    const handleClearCart = useCallback(() => {
+        clearCart();
+        setIsCartOpen(false);
+    }, [clearCart]);
+
     useEffect(() => {
         const handleEsc = (e) => {
             if (e.key === 'Escape') {
                 setIsCategoryMenuOpen(false);
-                setIsCartOpen(false);
             }
         };
         window.addEventListener('keydown', handleEsc);
@@ -54,14 +59,13 @@ function MainPage({ initialData }) {
     }, []);
 
     // Переход от корзины к оформлению
-    const handleProceedToOrder = () => {
+    const handleProceedToOrder = useCallback(() => {
         const cartItems = useCartStore.getState().items;
         const { finalAmountForPayment } = calculateOrderTotals(cartItems);
-
-        setOrderTotal(parseFloat(finalAmountForPayment.toFixed(2)));
+        setOrderTotal(parseFloat((finalAmountForPayment ?? 0).toFixed(2)));
         setIsCartOpen(false);
         setIsOrderFormOpen(true);
-    };
+    }, []);
 
     const handleCategoryToggle = (id) => {
         if (id === null) {
@@ -74,12 +78,22 @@ function MainPage({ initialData }) {
                 : [...prev, id]
         );
     };
-
+    useEffect(() => {
+        const handleEsc = (e) => {
+            if (e.key === 'Escape') {
+                setIsCategoryMenuOpen(false);
+                setIsCartOpen(false);      // вернуть!
+            }
+        };
+        window.addEventListener('keydown', handleEsc);
+        return () => window.removeEventListener('keydown', handleEsc);
+    }, []);
     // Финальная отправка заказа
-    const handleSubmitOrder = async (customerData) => {
+    const handleSubmitOrder = async (customerData, paymentWindow) => {
         const cartItems = useCartStore.getState().items;
 
         if (cartItems.length === 0) {
+            paymentWindow?.close();
             Swal.fire('Корзина пуста', 'Добавьте товары перед оплатой.', 'warning');
             return;
         }
@@ -88,17 +102,23 @@ function MainPage({ initialData }) {
             const orderData = prepareOrderData(customerData, cartItems);
             const paymentUrl = await createPayment(orderData);
 
-            if (paymentUrl) {
-                window.open(paymentUrl, '_blank');
-                Swal.fire({
-                    title: '🎉 Заказ создан!',
-                    html: `Заказ <b>№${orderData.id}</b> ожидает оплаты в новой вкладке.`,
-                    icon: 'success'
-                });
-                clearCart();
-                setIsOrderFormOpen(false);
+            if (!paymentUrl) {
+                paymentWindow?.close();
+                throw new Error('Не удалось создать платёж.');
             }
+
+            // 3. Навигируем УЖЕ открытое окно — не блокируется
+            if (paymentWindow && !paymentWindow.closed) {
+                paymentWindow.location.href = paymentUrl;
+            } else {
+                // Popup заблокирован полностью — fallback: редирект в текущей вкладке
+                window.location.href = paymentUrl;
+            }
+
+            clearCart();
+            setIsOrderFormOpen(false);
         } catch (error) {
+            paymentWindow?.close();
             Swal.fire('Ошибка оплаты', error.message, 'error');
         }
     };
@@ -203,8 +223,8 @@ function MainPage({ initialData }) {
                             <React.Suspense fallback={<div>Загрузка корзины...</div>}>
                                 <CartBasket
                                     isSidebar={true}
-                                    onClose={() => setIsCartOpen(false)}
-                                    onClearCart={() => { clearCart(); setIsCartOpen(false); }}
+                                    onClose={handleCloseCart}
+                                    onClearCart={handleClearCart}
                                     onProceedToOrder={handleProceedToOrder}
                                 />
                             </React.Suspense>
@@ -219,9 +239,9 @@ function MainPage({ initialData }) {
                     <Modal isOpen={isCartOpen} onClose={() => setIsCartOpen(false)}>
                         <CartBasket
                             isSidebar={false}
-                            onClearCart={() => { clearCart(); setIsCartOpen(false); }}
+                            onClose={handleCloseCart}
+                            onClearCart={handleClearCart}
                             onProceedToOrder={handleProceedToOrder}
-                            onClose={() => setIsCartOpen(false)}
                         />
                     </Modal>
                 </React.Suspense>
@@ -230,10 +250,11 @@ function MainPage({ initialData }) {
             { hydrated && isOrderFormOpen && (
                 <React.Suspense fallback={null}>
                     <Modal isOpen={isOrderFormOpen} onClose={() => setIsOrderFormOpen(false)}>
-                        <OrderForm onSubmit={handleSubmitOrder} onClose={() => setIsOrderFormOpen(false)} totalAmount={orderTotal}/>
+                        <OrderForm onSubmit={handleSubmitOrder} onClose={handleCloseOrderForm} totalAmount={orderTotal}/>
                     </Modal>
                 </React.Suspense>
             )}
+
 
             <Footer/>
         </div>
