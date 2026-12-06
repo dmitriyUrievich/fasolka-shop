@@ -97,9 +97,13 @@ function MainPage({ initialData }) {
             Swal.fire('Корзина пуста', 'Добавьте товары перед оплатой.', 'warning');
             return;
         }
+        const cleanedCustomerData = {
+            ...customerData,
+            phone: customerData.phone ? customerData.phone.replace(/\D/g, '') : ''
+        };
 
         try {
-            const orderData = prepareOrderData(customerData, cartItems);
+            const orderData = prepareOrderData(cleanedCustomerData, cartItems);
             const paymentUrl = await createPayment(orderData);
 
             if (!paymentUrl) {
@@ -107,16 +111,22 @@ function MainPage({ initialData }) {
                 throw new Error('Не удалось создать платёж.');
             }
 
-            // 3. Навигируем УЖЕ открытое окно — не блокируется
-            if (paymentWindow && !paymentWindow.closed) {
-                paymentWindow.location.href = paymentUrl;
-            } else {
-                // Popup заблокирован полностью — fallback: редирект в текущей вкладке
+            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+            if (isMobile) {
+                paymentWindow?.close();
                 window.location.href = paymentUrl;
+            } else {
+                if (paymentWindow && !paymentWindow.closed) {
+                    paymentWindow.location.href = paymentUrl;
+                } else {
+                    window.location.href = paymentUrl;
+                }
             }
 
             clearCart();
             setIsOrderFormOpen(false);
+
         } catch (error) {
             paymentWindow?.close();
             Swal.fire('Ошибка оплаты', error.message, 'error');

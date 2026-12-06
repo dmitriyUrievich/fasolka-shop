@@ -68,7 +68,7 @@ const OrderForm = ({ onSubmit, onClose, totalAmount }) => {
       setIsSubmitting(false);
     }
   };
-
+console.log('---',formData)
   return (
 <div className="order-form-container">
     <div className="order-form-header">
@@ -96,15 +96,6 @@ const OrderForm = ({ onSubmit, onClose, totalAmount }) => {
             error={errors.phone}
             required
         />
-        {/*<InputField*/}
-        {/*    label="Телефон:"*/}
-        {/*    id="phone"*/}
-        {/*    type="tel"*/}
-        {/*    value={formData.phone}*/}
-        {/*    onChange={handleChange}*/}
-        {/*    error={errors.phone}*/}
-        {/*    required*/}
-        {/*/>*/}
 
         <InputField
             label="Адрес:"
